@@ -1,57 +1,54 @@
-# Cal.com Server Quick Start
+# Cal.com server — quick start
 
-This server acts as a secure proxy between the frontend and Cal.com's API, storing Cal.com tokens server-side and enforcing Firebase Auth on requests.
+Standalone Express proxy for the Bgr8 legacy website. Cal.com tokens stay on the server. All non-health routes require `Authorization: Bearer <Firebase ID token>`.
 
-## Running the Server
+> [!NOTE]
+> Clone from [`Bgr8Dev/B8-Calcom-Server`](https://github.com/Bgr8Dev/B8-Calcom-Server). The default branch is `master` (never `main`). For a full local website stack, use `npm run dev:stack` inside [Bgr8Legacy](https://github.com/Bgr8Dev/Bgr8Legacy) instead.
 
-### Option 1: Run Both Servers Together (Recommended)
+## Run this repo on its own
+
 ```bash
-npm run dev:all
+git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
+cd B8-Calcom-Server
+git checkout master
+npm install
+node calComServer.mjs
 ```
-This will start both the Vite dev server and the Cal.com proxy server simultaneously.
 
-### Option 2: Run Servers Separately
-Terminal 1 (Frontend):
-```bash
-npm run dev
-```
+- Port: `4000` (or `PORT`)
+- Health: `http://localhost:4000/`
 
-Terminal 2 (Cal.com Proxy):
+## Run it with the legacy website
+
 ```bash
+# from Bgr8Legacy
+npm run dev:stack          # Vite + this proxy + email + Firebase servers
+# or, in a second terminal:
 npm run calcom:server
 ```
 
-## Server Details
+## Environment variables
 
-- **Port**: 4000 (default, can be changed via `PORT` environment variable)
-- **Health Check**: `http://localhost:4000/`
-- **Auth**: All non-health endpoints require `Authorization: Bearer <Firebase_ID_Token>`
-- **Endpoints**:
-  - `POST /tokens` (store token)
-  - `GET /tokens/status?mentorUid=...` (status + username)
-  - `DELETE /tokens` (remove token)
-  - `POST /calcom/event-types`
-  - `POST /calcom/bookings/list`
-  - `POST /calcom/bookings`
-  - `POST /calcom/bookings/cancel`
-  - `POST /calcom/availability`
-  - `POST /calcom/schedules`
+Create a gitignored `.env` in this repo root (required in any deployed environment):
 
-## Environment Variables
-
-Create a `.env` file in the root directory (required for production):
-```
+```bash
 PORT=4000
-FIREBASE_PROJECT_ID=your-project-id
-FIREBASE_CLIENT_EMAIL=your-service-account-email
-FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+FIREBASE_PROJECT_ID=
+FIREBASE_CLIENT_EMAIL=
+FIREBASE_PRIVATE_KEY=
 ```
+
+Never commit those values.
+
+## Endpoints
+
+See the [README](README.md#endpoints) for the full list (`/tokens`, `/calcom/bookings`, `/calcom/availability`, and so on).
 
 ## Troubleshooting
 
-If you see `ERR_CONNECTION_REFUSED`:
-1. Make sure the Cal.com server is running on port 4000
-2. Check that port 4000 is not already in use
-3. Verify the CSP in `index.html` allows `http://localhost:4000`
-4. Ensure Firebase Admin credentials are set in the server environment
+If the website logs `ERR_CONNECTION_REFUSED`:
 
+1. Confirm this server is running on port 4000.
+2. Check that port 4000 is not already in use.
+3. Verify the site CSP allows `http://localhost:4000`.
+4. Ensure the Firebase Admin variables above are set.

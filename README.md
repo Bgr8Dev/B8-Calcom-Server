@@ -1,29 +1,149 @@
-# B8-Calcom-Server
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.0.0-brightgreen.svg?style=for-the-badge)](CHANGELOG.md)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge)](CONTRIBUTING.md)
-
-[![Linting](https://github.com/Hum2a/bgr8/actions/workflows/lint.yml/badge.svg?style=for-the-badge)](https://github.com/Hum2a/bgr8/actions/workflows/lint.yml)
-[![CodeQL](https://github.com/Hum2a/bgr8/actions/workflows/code_quality.yml/badge.svg?style=for-the-badge)](https://github.com/Hum2a/bgr8/actions/workflows/code_quality.yml)
-
-
-## ⚡ Quick Start
-
 <div align="center">
 
-**Launch server 🚀**
+<img src="docs/assets/favicon.svg" alt="Bgr8" width="96" height="96">
+
+# B8-Calcom-Server
+
+Express proxy between the Bgr8 legacy website and Cal.com's API. Cal.com tokens stay on the server; every non-health request requires a Firebase ID token.
+
+[![Lint](https://github.com/Bgr8Dev/B8-Calcom-Server/actions/workflows/lint.yml/badge.svg?branch=master)](https://github.com/Bgr8Dev/B8-Calcom-Server/actions/workflows/lint.yml)
+[![Code quality](https://github.com/Bgr8Dev/B8-Calcom-Server/actions/workflows/code_quality.yml/badge.svg?branch=master)](https://github.com/Bgr8Dev/B8-Calcom-Server/actions/workflows/code_quality.yml)
+[![Version](https://img.shields.io/badge/version-1.0.1-brightgreen)](package.json)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-Express-339933?logo=node.js&logoColor=white)](https://expressjs.com)
+[![Firebase](https://img.shields.io/badge/Firebase-Admin-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
+[![repo](https://img.shields.io/badge/org-Bgr8Dev-1d4f91)](https://github.com/Bgr8Dev/B8-Calcom-Server)
+
+[Overview](#overview) · [Quick start](#quick-start) · [Scripts](#scripts) · [Environments](#environments--urls) · [Contributing](#contributing)
 
 </div>
 
+> [!NOTE]
+> This is a small standalone Node server, not a Cloudflare Worker. A copy also lives in [Bgr8Legacy](https://github.com/Bgr8Dev/Bgr8Legacy) as `calcom-server/` and is what `npm run calcom:server` / `npm run dev:stack` start there. This repo has **no `develop` branch** — use `master`, never `main`.
+
+## Table of contents
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+- [Environments & URLs](#environments--urls)
+- [Quick start](#quick-start)
+- [Scripts](#scripts)
+- [Endpoints](#endpoints)
+- [Environment variables](#environment-variables)
+- [Related repos](#related-repos)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Overview
+
+The legacy website never holds a Cal.com API token in the browser. This server stores those tokens server-side and forwards booking, availability, and event-type calls after verifying `Authorization: Bearer <Firebase ID token>`.
+
+**Stack:** Node, Express 5, `firebase-admin`, `cors`, `dotenv`, `node-fetch`.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  spa["Bgr8Legacy SPA"] -->|"Bearer Firebase ID token"| proxy["B8-Calcom-Server :4000"]
+  proxy --> firebase["Firebase Admin — verify token"]
+  proxy --> cal["Cal.com API"]
+  proxy --> store["Server-side Cal.com token store"]
+```
+
+## Environments & URLs
+
+| Environment | How it runs | URL | Access |
+| ----------- | ----------- | --- | ------ |
+| Local | `node calComServer.mjs` | `http://localhost:4000` | Firebase bearer on all routes except `/` |
+| Legacy local stack | From Bgr8Legacy: `npm run dev:stack` or `npm run calcom:server` | `http://localhost:4000` | Same |
+| Production website | The website Worker / SPA talks to the deployed proxy used by Bgr8Legacy, not a `*.bgr8.uk` Worker in this repo | — | Not a public marketing host |
+
+There is no Cloudflare Access app in this repository. Do not expose the proxy without Firebase auth.
+
+## Quick start
+
 ```bash
-# 1️⃣ Clone the repository
-git clone https://github.com/YakMan101/B8-Calcom-Server.git
-cd bgr8
-
-# 2️⃣ Install dependencies
+git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
+cd B8-Calcom-Server
+git checkout master
 npm install
-
-# 3️⃣ Start Cal.com server
+# create a gitignored .env — see below for names
 node calComServer.mjs
 ```
+
+Health check: `http://localhost:4000/`.
+
+To run the proxy next to the legacy website, prefer the Bgr8Legacy stack:
+
+```bash
+cd ../Bgr8Legacy
+npm run dev:stack
+```
+
+A longer walkthrough is in [QUICK_START.md](QUICK_START.md).
+
+## Scripts
+
+| Script | What it does |
+| ------ | ------------ |
+| `node calComServer.mjs` | Start the proxy (default port 4000, or `PORT`) |
+| `npm test` | Placeholder — currently exits with an error. Use Bgr8Legacy's `npm run test:servers` for the vendored copy |
+
+`package.json` does not define a `dev` or `start` script. Use the `node` command above.
+
+## Endpoints
+
+All of these except `/` require `Authorization: Bearer <Firebase_ID_Token>`:
+
+| Method | Path | Purpose |
+| ------ | ---- | ------- |
+| `GET` | `/` | Health check |
+| `POST` | `/tokens` | Store a Cal.com token |
+| `GET` | `/tokens/status` | Status + username (`mentorUid` query) |
+| `DELETE` | `/tokens` | Remove a stored token |
+| `POST` | `/calcom/event-types` | Event types |
+| `POST` | `/calcom/bookings/list` | List bookings |
+| `POST` | `/calcom/bookings` | Create a booking |
+| `POST` | `/calcom/bookings/cancel` | Cancel a booking |
+| `POST` | `/calcom/availability` | Availability |
+| `POST` | `/calcom/schedules` | Schedules |
+
+## Environment variables
+
+Create a `.env` in the repo root (never commit it). Names only:
+
+| Name | Purpose |
+| ---- | ------- |
+| `PORT` | Listen port (default `4000`) |
+| `FIREBASE_PROJECT_ID` | Firebase project |
+| `FIREBASE_CLIENT_EMAIL` | Service account email |
+| `FIREBASE_PRIVATE_KEY` | Service account private key |
+
+> [!CAUTION]
+> Never commit Firebase private keys or Cal.com tokens, and never paste them into a pull request.
+
+If you see `ERR_CONNECTION_REFUSED` from the website: confirm this server is running on port 4000, that the port is free, that the site's CSP allows `http://localhost:4000`, and that the Firebase Admin variables are set.
+
+## Related repos
+
+| Repo | Role |
+| ---- | ---- |
+| [Bgr8Legacy](https://github.com/Bgr8Dev/Bgr8Legacy) | Production website and vendored `calcom-server/` |
+| [Bgr8Api](https://github.com/Bgr8Dev/Bgr8Api) | Next-generation bookings live here, not in this proxy |
+| [Bgr8App](https://github.com/Bgr8Dev/Bgr8App) | Next-generation client |
+
+## Contributing
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md). Open pull requests against **`master`**. Do not use `main`.
+
+## License
+
+[MIT](LICENSE).
+
+---
+
+<div align="center">
+
+[Back to top](#b8-calcom-server)
+
+</div>
