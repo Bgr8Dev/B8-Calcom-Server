@@ -11,7 +11,7 @@ Standalone Express proxy for the Bgr8 legacy website. Cal.com tokens stay on the
 git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
 cd B8-Calcom-Server
 git checkout master
-npm install
+npm run setup
 node calComServer.mjs
 ```
 
@@ -29,7 +29,7 @@ npm run calcom:server
 
 ## Environment variables
 
-Create a gitignored `.env` in this repo root (required in any deployed environment):
+`npm run setup` copies `.env.example` to a gitignored `.env` if you do not already have one (required in any deployed environment):
 
 ```bash
 PORT=4000
@@ -38,7 +38,7 @@ FIREBASE_CLIENT_EMAIL=
 FIREBASE_PRIVATE_KEY=
 ```
 
-Never commit those values.
+Never commit those values. `npm run setup -- --force` overwrites after writing a `.bak` copy.
 
 ## Endpoints
 

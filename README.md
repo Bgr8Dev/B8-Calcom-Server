@@ -66,10 +66,11 @@ There is no Cloudflare Access app in this repository. Do not expose the proxy wi
 git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
 cd B8-Calcom-Server
 git checkout master
-npm install
-# create a gitignored .env — see below for names
+npm run setup
 node calComServer.mjs
 ```
+
+`npm run setup` copies `.env.example` → `.env` if you do not already have one, then installs dependencies. It never overwrites an existing file unless you pass `--force`, which writes a `.bak` copy first. Fill the Firebase Admin keys listed at the end of the command (names only).
 
 Health check: `http://localhost:4000/`.
 
@@ -86,6 +87,7 @@ A longer walkthrough is in [QUICK_START.md](QUICK_START.md).
 
 | Script | What it does |
 | ------ | ------------ |
+| `npm run setup` | Create `.env` from `.env.example` if missing, then `npm install` |
 | `node calComServer.mjs` | Start the proxy (default port 4000, or `PORT`) |
 | `npm test` | Placeholder — currently exits with an error. Use Bgr8Legacy's `npm run test:servers` for the vendored copy |
 
@@ -110,7 +112,7 @@ All of these except `/` require `Authorization: Bearer <Firebase_ID_Token>`:
 
 ## Environment variables
 
-Create a `.env` in the repo root (never commit it). Names only:
+Create a `.env` in the repo root with `npm run setup` (never commit it). Names only:
 
 | Name | Purpose |
 | ---- | ------- |
