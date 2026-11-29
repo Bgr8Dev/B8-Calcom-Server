@@ -139,3 +139,7 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
 package-lock.json
+
+# Backups written by `pnpm run setup -- --force` / `npm run setup -- --force`
+*.bak
+*.bak-*
