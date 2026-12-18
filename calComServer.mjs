@@ -8,6 +8,10 @@ import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import dotenv from 'dotenv';
 import admin from 'firebase-admin';
 import { serverLogger } from './logger.mjs';
+import {
+  assertFirebasePrivateKeyLooksValid,
+  normalizeFirebasePrivateKey,
+} from './normalizeFirebasePrivateKey.mjs';
 
 dotenv.config();
 
@@ -113,18 +117,32 @@ const hasFirebaseConfig = () =>
   !!process.env.FIREBASE_PRIVATE_KEY;
 
 function initFirebaseAdmin() {
-  if (!admin.apps.length) {
-    if (!hasFirebaseConfig()) {
-      serverLogger.error('Missing Firebase Admin configuration for Cal.com server.');
-      process.exit(1);
-    }
+  if (admin.apps.length) {
+    return;
+  }
+  if (!hasFirebaseConfig()) {
+    serverLogger.error('Missing Firebase Admin configuration for Cal.com server.');
+    process.exit(1);
+  }
+  try {
+    const privateKey = normalizeFirebasePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+    assertFirebasePrivateKeyLooksValid(privateKey);
     admin.initializeApp({
       credential: admin.credential.cert({
         projectId: process.env.FIREBASE_PROJECT_ID,
         clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+        privateKey,
       }),
     });
+  } catch (error) {
+    serverLogger.error(
+      'Invalid FIREBASE_PRIVATE_KEY for Cal.com server:',
+      error instanceof Error ? error.message : error
+    );
+    serverLogger.error(
+      'Fix .env: set FIREBASE_PRIVATE_KEY from the service account JSON private_key field (quoted, with \\n). See .env.example.'
+    );
+    process.exit(1);
   }
 }
 

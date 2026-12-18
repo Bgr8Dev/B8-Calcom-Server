@@ -2,28 +2,29 @@ name: Lint
 
 on:
   push:
-    branches: '**'
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   quality:
     name: Lint
     runs-on: ubuntu-latest
-    
-    permissions:
-      contents: read
-      security-events: write
-
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '20'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-    - name: Install dependencies
-      run: npm install
+      - run: npm ci
 
-    - name: Run ESLint
-      run: npx eslint . --ext .js,.jsx,.ts,.tsx
+      - run: npm run lint

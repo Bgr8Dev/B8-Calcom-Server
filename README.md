@@ -19,7 +19,7 @@ Express proxy between the Bgr8 legacy website and Cal.com's API. Cal.com tokens 
 </div>
 
 > [!NOTE]
-> This is a small standalone Node server, not a Cloudflare Worker. A copy also lives in [Bgr8Legacy](https://github.com/Bgr8Dev/Bgr8Legacy) as `calcom-server/` and is what `npm run calcom:server` / `npm run dev:stack` start there. This repo has **no `develop` branch** — use `master`, never `main`.
+> **Authoritative source:** `Bgr8Dev/B8-Calcom-Server` is the single authoritative source of truth for the Cal.com proxy server. [Bgr8Legacy](https://github.com/Bgr8Dev/Bgr8Legacy) keeps a mirrored copy in `calcom-server/` (for `npm run calcom:server` / `npm run dev:stack`) checked by `npm run check:drift` — edit this repo first and sync to Legacy, rather than editing `Bgr8Legacy/calcom-server/` independently (pending Humza's decision on Option A git-dependency removal vs Option B archival). This is a small standalone Node server, not a Cloudflare Worker, and has **no `develop` branch** — use `master`, never `main`.
 
 ## Table of contents
 
@@ -88,8 +88,10 @@ A longer walkthrough is in [QUICK_START.md](QUICK_START.md).
 | Script | What it does |
 | ------ | ------------ |
 | `npm run setup` | Create `.env` from `.env.example` if missing, then `npm install` |
+| `npm run lint` | Run ESLint across all ESM Node source files |
 | `node calComServer.mjs` | Start the proxy (default port 4000, or `PORT`) |
-| `npm test` | Placeholder — currently exits with an error. Use Bgr8Legacy's `npm run test:servers` for the vendored copy |
+| `npm test` | Run private-key normalization & validation tests (`node --test`) |
+| `npm run check:drift` | Verify `calComServer.mjs` and `normalizeFirebasePrivateKey.mjs` match `../Bgr8Legacy/calcom-server` |
 
 `package.json` does not define a `dev` or `start` script. Use the `node` command above.
 
