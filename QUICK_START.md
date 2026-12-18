@@ -12,11 +12,11 @@ git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
 cd B8-Calcom-Server
 git checkout master
 npm run setup
-node calComServer.mjs
+npm start        # or: npm run dev (auto-restarts on file changes)
 ```
 
 - Port: `4000` (or `PORT`)
-- Health: `http://localhost:4000/`
+- Health: `http://localhost:4000/health` (or `http://localhost:4000/`)
 
 ## Run it with the legacy website
 
