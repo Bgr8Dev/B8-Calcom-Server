@@ -88,6 +88,7 @@ A longer walkthrough is in [QUICK_START.md](QUICK_START.md).
 | Script | What it does |
 | ------ | ------------ |
 | `npm run setup` | Create `.env` from `.env.example` if missing, then `npm install` |
+| `npm run lint` | Run ESLint across all ESM Node source files |
 | `node calComServer.mjs` | Start the proxy (default port 4000, or `PORT`) |
 | `npm test` | Run private-key normalization & validation tests (`node --test`) |
 | `npm run check:drift` | Verify `calComServer.mjs` and `normalizeFirebasePrivateKey.mjs` match `../Bgr8Legacy/calcom-server` |

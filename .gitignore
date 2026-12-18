@@ -138,7 +138,7 @@ dist
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 
-package-lock.json
+# package-lock.json is committed for deterministic CI (npm ci)
 
 # Backups written by `pnpm run setup -- --force` / `npm run setup -- --force`
 *.bak
