@@ -120,6 +120,13 @@ Create a `.env` in the repo root with `npm run setup` (never commit it). Names o
 | `FIREBASE_PROJECT_ID` | Firebase project |
 | `FIREBASE_CLIENT_EMAIL` | Service account email |
 | `FIREBASE_PRIVATE_KEY` | Service account private key |
+| `CALCOM_TOKEN_ENCRYPTION_KEY` | 32-byte AES-256-GCM key (base64 or 64-char hex) for encrypting stored Cal.com API keys |
+| `CALCOM_TOKEN_KEY_VERSION` | Active encryption key version label stored on each token doc (default `v1`) |
+| `CALCOM_TOKEN_PREVIOUS_KEYS` | Optional `v0:<key>,...` map of retired keys kept readable during rotation |
+
+### Encrypting existing tokens and rollback
+
+Run `node scripts/encrypt-existing-calcom-tokens.mjs` for a dry run, then `--apply` to encrypt any remaining plaintext `calcomTokensSecure` / `calcomTokens` documents in Firestore. To roll back a key rotation, set `CALCOM_TOKEN_KEY_VERSION` back to the prior version while keeping the newer key in `CALCOM_TOKEN_PREVIOUS_KEYS`. Emergency plaintext rollback requires restoring from a pre-migration Firestore export.
 
 > [!CAUTION]
 > Never commit Firebase private keys or Cal.com tokens, and never paste them into a pull request.
