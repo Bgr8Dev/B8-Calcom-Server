@@ -119,6 +119,10 @@ Create a `.env` in the repo root with `npm run setup` (never commit it). Names o
 | Name | Purpose |
 | ---- | ------- |
 | `PORT` | Listen port (default `4000`) |
+| `CORS_ALLOWED_ORIGINS` | Comma-separated allowed CORS origins (defaults to `bgr8.uk` + `localhost:5173`) |
+| `RATE_LIMIT_WINDOW_MS` | Rate limit window in ms (default `60000`) |
+| `RATE_LIMIT_IP_MAX` | Max requests per IP per window (default `120`) |
+| `RATE_LIMIT_USER_MAX` | Max requests per authenticated `uid` per window (default `60`) |
 | `FIREBASE_PROJECT_ID` | Firebase project |
 | `FIREBASE_CLIENT_EMAIL` | Service account email |
 | `FIREBASE_PRIVATE_KEY` | Service account private key |
