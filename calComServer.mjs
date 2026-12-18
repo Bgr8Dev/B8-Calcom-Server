@@ -2,7 +2,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import fetch from 'node-fetch';
 import cors from 'cors';
 import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import dotenv from 'dotenv';
@@ -160,9 +159,10 @@ const getBearerToken = (req) => {
 export function createCalcomApp(deps = {}) {
   const firestore = deps.firestore ?? admin.firestore();
   const auth = deps.auth ?? admin.auth();
-  const fetchImpl = deps.fetchImpl ?? fetch;
+  const fetchImpl = deps.fetchImpl ?? globalThis.fetch;
   const fieldValue = deps.fieldValue ?? admin.firestore.FieldValue;
   const cryptoConfig = deps.cryptoConfig ?? loadTokenCryptoConfig(process.env);
+  const isFirebaseReady = deps.isFirebaseReady ?? (() => admin.apps.length > 0);
 
   const allowedOrigins = new Set(deps.allowedOrigins ?? parseAllowedOrigins());
   const windowMs = deps.rateLimitWindowMs ?? parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
@@ -318,6 +318,14 @@ export function createCalcomApp(deps = {}) {
 
   app.get('/', (_req, res) => {
     res.send('Cal.com Proxy Server is running');
+  });
+
+  app.get('/health', (_req, res) => {
+    const firebaseReady = Boolean(isFirebaseReady());
+    return res.status(firebaseReady ? 200 : 503).json({
+      status: firebaseReady ? 'ok' : 'degraded',
+      firebaseReady,
+    });
   });
 
   app.use('/tokens', ipLimiter, authenticateRequest, userLimiter);

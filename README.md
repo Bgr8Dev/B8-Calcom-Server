@@ -38,7 +38,7 @@ Express proxy between the Bgr8 legacy website and Cal.com's API. Cal.com tokens 
 
 The legacy website never holds a Cal.com API token in the browser. This server stores those tokens server-side and forwards booking, availability, and event-type calls after verifying `Authorization: Bearer <Firebase ID token>`.
 
-**Stack:** Node, Express 5, `firebase-admin`, `cors`, `dotenv`, `node-fetch`.
+**Stack:** Node >=22 (built-in `fetch`), Express 5, `firebase-admin`, `cors`, `express-rate-limit`, `dotenv`.
 
 ## Architecture
 
@@ -54,7 +54,7 @@ flowchart LR
 
 | Environment | How it runs | URL | Access |
 | ----------- | ----------- | --- | ------ |
-| Local | `node calComServer.mjs` | `http://localhost:4000` | Firebase bearer on all routes except `/` |
+| Local | `npm start` (or `npm run dev`) | `http://localhost:4000` | Firebase bearer on all routes except `/` and `/health` |
 | Legacy local stack | From Bgr8Legacy: `npm run dev:stack` or `npm run calcom:server` | `http://localhost:4000` | Same |
 | Production website | The website Worker / SPA talks to the deployed proxy used by Bgr8Legacy, not a `*.bgr8.uk` Worker in this repo | — | Not a public marketing host |
 
@@ -67,12 +67,12 @@ git clone https://github.com/Bgr8Dev/B8-Calcom-Server.git
 cd B8-Calcom-Server
 git checkout master
 npm run setup
-node calComServer.mjs
+npm start
 ```
 
 `npm run setup` copies `.env.example` → `.env` if you do not already have one, then installs dependencies. It never overwrites an existing file unless you pass `--force`, which writes a `.bak` copy first. Fill the Firebase Admin keys listed at the end of the command (names only).
 
-Health check: `http://localhost:4000/`.
+Health check: `http://localhost:4000/` (plain text) or `http://localhost:4000/health` (JSON with Firebase readiness).
 
 To run the proxy next to the legacy website, prefer the Bgr8Legacy stack:
 
@@ -88,20 +88,20 @@ A longer walkthrough is in [QUICK_START.md](QUICK_START.md).
 | Script | What it does |
 | ------ | ------------ |
 | `npm run setup` | Create `.env` from `.env.example` if missing, then `npm install` |
+| `npm start` | Start the proxy (`node calComServer.mjs`, default port 4000 or `PORT`) |
+| `npm run dev` | Start the proxy with auto-restart on file changes (`node --watch calComServer.mjs`) |
 | `npm run lint` | Run ESLint across all ESM Node source files |
-| `node calComServer.mjs` | Start the proxy (default port 4000, or `PORT`) |
-| `npm test` | Run private-key normalization & validation tests (`node --test`) |
+| `npm test` | Run all unit & proxy tests (`node --test test/*.test.mjs`) |
 | `npm run check:drift` | Verify `calComServer.mjs` and `normalizeFirebasePrivateKey.mjs` match `../Bgr8Legacy/calcom-server` |
-
-`package.json` does not define a `dev` or `start` script. Use the `node` command above.
 
 ## Endpoints
 
-All of these except `/` require `Authorization: Bearer <Firebase_ID_Token>`:
+All of these except `/` and `/health` require `Authorization: Bearer <Firebase_ID_Token>`:
 
 | Method | Path | Purpose |
 | ------ | ---- | ------- |
-| `GET` | `/` | Health check |
+| `GET` | `/` | Liveness banner |
+| `GET` | `/health` | JSON health check with Firebase Admin readiness (`200` / `503`) |
 | `POST` | `/tokens` | Store a Cal.com token |
 | `GET` | `/tokens/status` | Status + username (`mentorUid` query) |
 | `DELETE` | `/tokens` | Remove a stored token |
