@@ -5,6 +5,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import admin from 'firebase-admin';
 import { serverLogger } from './logger.mjs';
+import {
+  assertFirebasePrivateKeyLooksValid,
+  normalizeFirebasePrivateKey,
+} from './normalizeFirebasePrivateKey.mjs';
 
 dotenv.config();
 
@@ -27,13 +31,26 @@ if (!admin.apps.length) {
     serverLogger.error('Missing Firebase Admin configuration for Cal.com server.');
     process.exit(1);
   }
-  admin.initializeApp({
-    credential: admin.credential.cert({
-      projectId: process.env.FIREBASE_PROJECT_ID,
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-    }),
-  });
+  try {
+    const privateKey = normalizeFirebasePrivateKey(process.env.FIREBASE_PRIVATE_KEY);
+    assertFirebasePrivateKeyLooksValid(privateKey);
+    admin.initializeApp({
+      credential: admin.credential.cert({
+        projectId: process.env.FIREBASE_PROJECT_ID,
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        privateKey,
+      }),
+    });
+  } catch (error) {
+    serverLogger.error(
+      'Invalid FIREBASE_PRIVATE_KEY for Cal.com server:',
+      error instanceof Error ? error.message : error
+    );
+    serverLogger.error(
+      'Fix root .env: set FIREBASE_PRIVATE_KEY from the service account JSON private_key field (quoted, with \\n). See calcom-server/env.example.'
+    );
+    process.exit(1);
+  }
 }
 
 const firestore = admin.firestore();
