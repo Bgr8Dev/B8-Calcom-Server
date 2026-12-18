@@ -12,6 +12,11 @@ import {
   assertFirebasePrivateKeyLooksValid,
   normalizeFirebasePrivateKey,
 } from './normalizeFirebasePrivateKey.mjs';
+import {
+  decryptApiKey,
+  encryptApiKey,
+  loadTokenCryptoConfig,
+} from './tokenCrypto.mjs';
 
 dotenv.config();
 
@@ -157,6 +162,7 @@ export function createCalcomApp(deps = {}) {
   const auth = deps.auth ?? admin.auth();
   const fetchImpl = deps.fetchImpl ?? fetch;
   const fieldValue = deps.fieldValue ?? admin.firestore.FieldValue;
+  const cryptoConfig = deps.cryptoConfig ?? loadTokenCryptoConfig(process.env);
 
   const allowedOrigins = new Set(deps.allowedOrigins ?? parseAllowedOrigins());
   const windowMs = deps.rateLimitWindowMs ?? parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000);
@@ -233,7 +239,10 @@ export function createCalcomApp(deps = {}) {
   const getTokenDoc = async (uid) => {
     const tokenDoc = await firestore.collection(TOKEN_COLLECTION).doc(uid).get();
     if (tokenDoc.exists) {
-      return tokenDoc.data();
+      const data = tokenDoc.data() || {};
+      const apiKey = decryptApiKey(data, cryptoConfig);
+      if (!apiKey) return null;
+      return { ...data, apiKey };
     }
 
     const legacyDoc = await firestore.collection(LEGACY_TOKEN_COLLECTION).doc(uid).get();
@@ -242,14 +251,16 @@ export function createCalcomApp(deps = {}) {
     }
 
     const legacyData = legacyDoc.data() || {};
-    if (!legacyData.apiKey || !legacyData.calComUsername) {
+    const legacyApiKey = decryptApiKey(legacyData, cryptoConfig);
+    if (!legacyApiKey || !legacyData.calComUsername) {
       return null;
     }
 
+    const encrypted = encryptApiKey(legacyApiKey, cryptoConfig);
     await firestore.collection(TOKEN_COLLECTION).doc(uid).set(
       {
         mentorUid: uid,
-        apiKey: legacyData.apiKey,
+        ...encrypted,
         calComUsername: legacyData.calComUsername,
         updatedAt: fieldValue.serverTimestamp(),
         createdAt: fieldValue.serverTimestamp(),
@@ -259,7 +270,13 @@ export function createCalcomApp(deps = {}) {
     );
     await firestore.collection(LEGACY_TOKEN_COLLECTION).doc(uid).delete();
     serverLogger.info('Migrated legacy Cal.com token for mentor:', uid);
-    return { ...legacyData, migratedFromLegacy: true };
+    return {
+      mentorUid: uid,
+      calComUsername: legacyData.calComUsername,
+      keyVersion: encrypted.keyVersion,
+      apiKey: legacyApiKey,
+      migratedFromLegacy: true,
+    };
   };
 
   const getTokenOrThrow = async (uid) => {
@@ -312,18 +329,20 @@ export function createCalcomApp(deps = {}) {
       if (!apiKey || !calComUsername) {
         return res.status(400).json({ error: 'apiKey and calComUsername are required' });
       }
-      await firestore.collection(TOKEN_COLLECTION).doc(req.auth.uid).set(
-        {
-          mentorUid: req.auth.uid,
-          apiKey,
-          calComUsername,
-          updatedAt: fieldValue.serverTimestamp(),
-          createdAt: fieldValue.serverTimestamp(),
-        },
-        { merge: true }
-      );
-      serverLogger.info('Cal.com API key stored for mentor:', req.auth.uid);
-      return res.json({ success: true, calComUsername });
+      const encrypted = encryptApiKey(String(apiKey), cryptoConfig);
+      const docPayload = {
+        mentorUid: req.auth.uid,
+        ...encrypted,
+        calComUsername,
+        updatedAt: fieldValue.serverTimestamp(),
+        createdAt: fieldValue.serverTimestamp(),
+      };
+      if (typeof fieldValue.delete === 'function') {
+        docPayload.apiKey = fieldValue.delete();
+      }
+      await firestore.collection(TOKEN_COLLECTION).doc(req.auth.uid).set(docPayload, { merge: true });
+      serverLogger.info('Cal.com API key stored (encrypted) for mentor:', req.auth.uid);
+      return res.json({ success: true, calComUsername, keyVersion: encrypted.keyVersion });
     } catch (error) {
       return handleRouteError(res, error, 'Error storing Cal.com API key:', 500, 'Failed to store Cal.com API key');
     }
@@ -498,8 +517,9 @@ const isEntrypoint =
 
 if (isEntrypoint) {
   initFirebaseAdmin();
+  const cryptoConfig = loadTokenCryptoConfig(process.env);
   const PORT = process.env.PORT || 4000;
-  const app = createCalcomApp();
+  const app = createCalcomApp({ cryptoConfig });
   app.listen(PORT, () => {
     serverLogger.info(`Cal.com proxy server running on http://localhost:${PORT}`);
   });

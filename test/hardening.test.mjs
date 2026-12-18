@@ -7,6 +7,11 @@ import {
   validateBookingId,
 } from '../calComServer.mjs';
 
+const TEST_CRYPTO_CONFIG = {
+  currentVersion: 'v1',
+  keys: { v1: Buffer.alloc(32, 7) },
+};
+
 function makeMocks(overrides = {}) {
   const fetchCalls = [];
   const tokenDocs = overrides.tokenDocs ?? {
@@ -45,7 +50,7 @@ function makeMocks(overrides = {}) {
       });
     });
 
-  return { firestore, auth, fetchImpl, fetchCalls };
+  return { firestore, auth, fetchImpl, fetchCalls, cryptoConfig: TEST_CRYPTO_CONFIG };
 }
 
 async function withServer(app, fn) {
