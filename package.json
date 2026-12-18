@@ -5,7 +5,9 @@
   "main": "calComServer.mjs",
   "scripts": {
     "setup": "node scripts/setup-local.mjs",
-    "test": "node --test test/*.test.mjs"
+    "lint": "eslint .",
+    "test": "node --test test/*.test.mjs",
+    "check:drift": "node scripts/check-calcom-drift.mjs"
   },
   "keywords": [],
   "author": "",
@@ -15,7 +17,13 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
     "firebase-admin": "^13.6.0",
     "node-fetch": "^2.7.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "globals": "^16.5.0"
   }
 }
